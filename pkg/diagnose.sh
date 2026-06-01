@@ -4,7 +4,7 @@
 # Contains no secrets; review before posting if you like.
 
 # USB product IDs of supported dongles (vendor 1532).
-PIDS=(0577 0a55 0565)  # V3 Pro, V3 Pro Xbox, V2 HS
+PIDS=(0577 0a55 0565 057d)  # V3 Pro, V3 Pro Xbox, V2 HS, V3 X
 
 section() { printf '\n===== %s =====\n' "$*"; }
 run() { printf '$ %s\n' "$*"; "$@" 2>&1; }

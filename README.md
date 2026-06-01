@@ -1,7 +1,7 @@
 # blackshark-ctl
 
-Linux userspace driver for the **Razer BlackShark V3 Pro** (PC and Xbox editions) and
-**Razer BlackShark V2 X HyperSpeed (V2 HS)** wireless headsets.
+Linux userspace driver for the **Razer BlackShark V3 Pro** (PC and Xbox editions),
+**Razer BlackShark V3 X** and **Razer BlackShark V2 X HyperSpeed (V2 HS)** wireless headsets.
 Controls sidetone, EQ presets, ANC and power savings without Razer Synapse or Windows.
 
 ![Device tab showing battery, connection status and audio controls](assets/Device_page.png)
@@ -108,8 +108,9 @@ Crates live in `crates/` (`protocol`, `device`, `blackshark-client`, `blackshark
   - `0x0577` (Razer BlackShark V3 Pro)
   - `0x0a55` (Razer BlackShark V3 Pro for Xbox)
   - `0x0565` (Razer BlackShark V2 HS 2.4)
+  - `0x057d` (Razer BlackShark V3 X)
 - HID reports: 64 bytes, report ID `0x02`
-- Interface: HID control interface (interface 5 for V3 Pro, interface 3 for V2 HS)
+- Interface: HID control interface (interface 5 for V3 Pro, interface 3 for V2 HS and V3 X)
 - Protocol: custom Razer HID (not HID++ or OpenRazer-compatible)
 
 The udev rule in `pkg/99-blackshark.rules` grants the active local user and members
@@ -120,6 +121,8 @@ of the `users` group read/write access to the headset's HID interface:
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0577|0a55", TAG+="uaccess", MODE="0660", GROUP="users"
 # Razer BlackShark V2 HS 2.4
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0565", TAG+="uaccess", MODE="0660", GROUP="users"
+# Razer BlackShark V3 X
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="057d", TAG+="uaccess", MODE="0660", GROUP="users"
 ```
 
 Make sure your user is in the `users` group (`groups $USER`) if your session does not
@@ -132,19 +135,19 @@ sudo usermod -aG users $USER
 
 ## Device Support Matrix & Limitations
 
-| Feature | Razer BlackShark V3 Pro | Razer BlackShark V2 HS |
-| :--- | :---: | :---: |
-| **Connection & Battery** | Yes | Yes |
-| **Sidetone (Mic Monitoring)** | Yes | Yes (hardware support, volume can be low) |
-| **Power Savings (Auto Off)** | Yes | Yes |
-| **PipeWire Game/Chat Mix** | Yes | Yes (requires client-side routing) |
-| **Hardware EQ Presets** | Yes | No (dongle returns Timeout status) |
-| **Active Noise Cancellation** | Yes | No (no ANC hardware) |
+| Feature | Razer BlackShark V3 Pro | Razer BlackShark V2 HS | Razer BlackShark V3 X |
+| :--- | :---: | :---: | :---: |
+| **Connection & Battery** | Yes | Yes | Yes |
+| **Sidetone (Mic Monitoring)** | Yes | Yes (hardware support, volume can be low) | Untested |
+| **Power Savings (Auto Off)** | Yes | Yes | Untested |
+| **PipeWire Game/Chat Mix** | Yes | Yes (requires client-side routing) | Untested |
+| **Hardware EQ Presets** | Yes | No (dongle returns Timeout status) | Untested |
+| **Active Noise Cancellation** | Yes | No (no ANC hardware) | No (no ANC hardware) |
 
 > [!NOTE]
-> For headsets with limited or missing hardware EQ support (like the V2 HS), use
+> For headsets with limited or missing hardware EQ support (like the V2 HS and V3 X), use
 > **EasyEffects** on Linux for custom software equalization. Unsupported hardware settings
-> such as ANC produce a warning instead of disconnecting the V2 HS.
+> such as ANC produce a warning instead of disconnecting the headset.
 
 ## License
 

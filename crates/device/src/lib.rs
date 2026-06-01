@@ -9,15 +9,16 @@ use blackshark_protocol::{Report, ResponseStatus, REPORT_LEN};
 const VID: u16 = 0x1532;
 
 /// Supported dongles as (USB product ID: u16, proprietary control interface: u8).
-const DEVICES: [(u16, u8); 3] = [
+const DEVICES: [(u16, u8); 4] = [
     (0x0577, 5), // BlackShark V3 Pro
     (0x0a55, 5), // BlackShark V3 Pro for Xbox
     (0x0565, 3), // BlackShark V2 HS
+    (0x057d, 3), // BlackShark V3 X (interface assumed same as V2 HS, unconfirmed)
 ];
 
 /// Open the BlackShark HID device.
 ///
-/// Must open the proprietary control interface specifically (Interface 5 for V3 Pro, Interface 3 for V2 HS)
+/// Must open the proprietary control interface specifically (Interface 5 for V3 Pro, Interface 3 for V2 HS and V3 X)
 /// — the dongle exposes multiple HID interfaces and api.open(VID, PID) picks the first
 /// enumerated, which varies across systems.
 pub fn open() -> Result<HidDevice> {
@@ -49,7 +50,7 @@ pub fn open() -> Result<HidDevice> {
 
     match target {
         None if seen.is_empty() => bail!(
-            "BlackShark headset (1532:0577, 1532:0a55 Xbox, or 1532:0565 V2 HS) not visible to hidapi — is the dongle plugged in, \
+            "BlackShark headset (1532:0577, 1532:0a55 Xbox, 1532:0565 V2 HS, or 1532:057d V3 X) not visible to hidapi — is the dongle plugged in, \
              and does your user have access to /dev/hidraw* (udev rule installed, dongle replugged)?"
         ),
         None => bail!(
