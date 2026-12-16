@@ -77,6 +77,7 @@ fn run(
     let mut dev: Option<HidDevice> = try_open(&mut open_err_logged);
     let mut next_battery_poll = Instant::now(); // poll immediately on first tick
     let mut device_ready = false; // true after first successful battery poll
+    let mut charging_initialized = false; // true after first successful charging handshake
     let mut rf_wait_count: u32 = 0;
 
     while let Some(cmd) = rx.blocking_recv() {
@@ -86,11 +87,12 @@ fn run(
                     if let Some(d) = try_open(&mut open_err_logged) {
                         dev = Some(d);
                         device_ready = false;
+                        charging_initialized = false;
                     }
                 }
                 if Instant::now() >= next_battery_poll {
                     if let Some(d) = &dev {
-                        match query_battery(d) {
+                        match query_battery(d, &mut charging_initialized) {
                             Ok(b) => {
                                 next_battery_poll = Instant::now() + BATTERY_POLL_INTERVAL;
                                 debug!(
@@ -148,9 +150,11 @@ fn run(
                                 if device_ready {
                                     warn!("headset disconnected: {e}");
                                     device_ready = false;
+                                    charging_initialized = false;
                                     rf_wait_count = 0;
                                     state_tx.send_modify(|s| s.connected = false);
                                 } else {
+                                    charging_initialized = false;
                                     rf_wait_count += 1;
                                     if rf_wait_count == 1 || rf_wait_count.is_multiple_of(12) {
                                         info!(
@@ -227,7 +231,12 @@ fn run(
 
             HidCommand::GetBattery { reply } => {
                 info!("get_battery");
-                let result = with_dev(&mut dev, &state_tx, query_battery);
+                let result = with_dev(&mut dev, &state_tx, |d| {
+                    query_battery(d, &mut charging_initialized)
+                });
+                if dev.is_none() {
+                    charging_initialized = false;
+                }
                 match &result {
                     Ok(b) => {
                         info!(
@@ -440,11 +449,11 @@ fn set_sidetone(dev: &HidDevice, level: u8) -> Result<()> {
     Ok(())
 }
 
-fn query_battery(dev: &HidDevice) -> Result<BatteryState> {
+fn query_battery(dev: &HidDevice, charging_initialized: &mut bool) -> Result<BatteryState> {
     let report = Report::new(0x60, cmd::BATTERY_CLASS, cmd::BATTERY_ID, &[0x00]);
     let response = device::send(dev, &report)?;
     let args = response.args();
-    anyhow::ensure!(args.len() >= 2, "battery response too short");
+    anyhow::ensure!(!args.is_empty(), "battery response empty");
     // 0xff is the dongle's "no headset linked" sentinel (headset off or out of range).
     // Still a link-down (NoResponse downcasts through the context), but worded
     // differently from true silence so logs can tell the two apart.
@@ -457,9 +466,70 @@ fn query_battery(dev: &HidDevice) -> Result<BatteryState> {
         "battery percentage out of range: {}",
         args[0]
     );
+    let charging = if device::needs_charging_query(dev) {
+        // V2 HS / V3 X: the battery response carries no reliable charging byte, so use
+        // the dedicated query. A failure must not fail the battery poll (the poll loop
+        // treats any error as a disconnect), so fall back to the response byte if any.
+        query_charging(dev, charging_initialized).unwrap_or_else(|e| {
+            debug!("charging query failed, using battery response flag: {e:#}");
+            args.get(1).is_some_and(|&b| b != 0x00)
+        })
+    } else {
+        // V3 Pro (PC and Xbox): charging flag is args[1] of the battery response.
+        anyhow::ensure!(args.len() >= 2, "battery response too short");
+        args[1] != 0x00
+    };
     Ok(BatteryState {
         percentage: args[0],
-        charging: args[1] != 0x00,
+        charging,
+    })
+}
+
+fn query_charging(dev: &HidDevice, charging_initialized: &mut bool) -> Result<bool> {
+    fn try_once(dev: &HidDevice, charging_initialized: &mut bool) -> Result<bool> {
+        // The charging handshake only needs to be established once per session.
+        // Re-sending the flag=0x00 preamble commands can make some headsets (V2 HS)
+        // return status 0x0a, so we skip them after the first successful query.
+        if !*charging_initialized {
+            let init = Report::new_with_flags(
+                0x60,
+                cmd::FLAGS_DONGLE,
+                cmd::CHARGING_INIT_CLASS,
+                cmd::CHARGING_INIT_ID,
+                &[0x00],
+            );
+            let _ = device::send(dev, &init);
+
+            let probe = Report::new_with_flags(
+                0x60,
+                cmd::FLAGS_DONGLE,
+                cmd::CHARGING_CLASS,
+                cmd::CHARGING_ID,
+                &[0x00],
+            );
+            let _ = device::send(dev, &probe);
+        }
+
+        let get = Report::new(0x60, cmd::CHARGING_CLASS, cmd::CHARGING_ID, &[0x00]);
+        let response = device::send(dev, &get)?;
+        let args = response.args();
+        anyhow::ensure!(!args.is_empty(), "charging response empty");
+        *charging_initialized = true;
+        Ok(args[0] != 0x00)
+    }
+
+    try_once(dev, charging_initialized).or_else(|e| {
+        // The charging handshake can return transient status errors (e.g. 0x0a)
+        // when notifications or stale responses are read. Force a full
+        // re-initialisation and try once more after a short settle delay.
+        if e.downcast_ref::<device::DeviceStatusError>().is_some() {
+            warn!("charging query failed with device status, retrying once");
+            *charging_initialized = false;
+            std::thread::sleep(Duration::from_millis(50));
+            try_once(dev, charging_initialized)
+        } else {
+            Err(e)
+        }
     })
 }
 

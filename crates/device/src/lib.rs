@@ -16,6 +16,20 @@ const DEVICES: [(u16, u8); 4] = [
     (0x057d, 3), // BlackShark V3 X (interface assumed same as V2 HS, unconfirmed)
 ];
 
+/// Headsets whose battery response has no reliable charging byte; they need the
+/// dedicated charging query (protocol `cmd::CHARGING_*`).
+const CHARGING_QUERY_PIDS: [u16; 2] = [
+    0x0565, // BlackShark V2 HS
+    0x057d, // BlackShark V3 X
+];
+
+/// True if `dev` is a headset that needs the dedicated charging query.
+/// The V3 Pro (PC and Xbox) reports charging in the battery response instead.
+pub fn needs_charging_query(dev: &HidDevice) -> bool {
+    dev.get_device_info()
+        .is_ok_and(|info| CHARGING_QUERY_PIDS.contains(&info.product_id()))
+}
+
 /// Open the BlackShark HID device.
 ///
 /// Must open the proprietary control interface specifically (Interface 5 for V3 Pro, Interface 3 for V2 HS and V3 X)
@@ -74,7 +88,7 @@ pub fn open() -> Result<HidDevice> {
     }
 }
 
-/// The device accepted the write but sent no matching response within the timeout.
+/// The device answered with a failure status (e.g. command not supported by this headset).
 #[derive(Debug)]
 pub struct DeviceStatusError {
     pub status: ResponseStatus,
@@ -93,7 +107,7 @@ impl std::fmt::Display for DeviceStatusError {
 
 impl std::error::Error for DeviceStatusError {}
 
-/// Send a report and read back the response.
+/// The device accepted the write but sent no matching response within the timeout.
 ///
 /// Distinct from an I/O error: the hidraw handle is still valid, but the dongle's
 /// wireless link to the headset is not up (headset off, unpaired, or on Bluetooth).

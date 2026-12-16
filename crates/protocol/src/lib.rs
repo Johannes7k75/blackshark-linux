@@ -137,13 +137,29 @@ pub mod cmd {
     ///
     /// GET: class=0x21, id=0x00, args=[0x00]
     /// Response args[0] = battery percentage (0–100 direct).
-    /// Response args[1] = charging flag (0x00 = not charging).
+    ///
+    /// Response args[1] = charging flag on the V3 Pro (0x00 = not charging).
+    /// The V2 HS and V3 X have no reliable charging byte here; the daemon uses the
+    /// dedicated charging query (class 0x2a) below for those.
     pub const BATTERY_CLASS: u8 = 0x21;
     pub const BATTERY_ID: u8 = 0x00;
 
     /// Flags byte [9] routing: 0x80 relays the command to the headset, 0x00 addresses
     /// the dongle itself (matches Synapse's dongle-only commands).
     pub const FLAGS_DONGLE: u8 = 0x00;
+
+    /// Charging state query (confirmed from usbmon capture).
+    ///
+    /// Synapse issues a three-command sequence:
+    ///   1. init:  flags=0x00, class=0x02, id=0x00, args=[0x00]
+    ///   2. probe: flags=0x00, class=0x2a, id=0x00, args=[0x00]
+    ///   3. get:   flags=0x80, class=0x2a, id=0x00, args=[0x00]
+    ///
+    /// Response args[0] = charging flag (0x00 = discharging, non-zero = charging).
+    pub const CHARGING_INIT_CLASS: u8 = 0x02;
+    pub const CHARGING_INIT_ID: u8 = 0x00;
+    pub const CHARGING_CLASS: u8 = 0x2a;
+    pub const CHARGING_ID: u8 = 0x00;
 
     /// "Get Edition ID" — answered by the dongle itself (send with FLAGS_DONGLE).
     /// Used as a liveness probe when the headset does not respond.
