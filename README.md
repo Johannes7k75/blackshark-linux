@@ -110,7 +110,7 @@ Crates live in `crates/` (`protocol`, `device`, `blackshark-client`, `blackshark
   - `0x0565` (Razer BlackShark V2 HS 2.4)
   - `0x057d` (Razer BlackShark V3 X)
 - HID reports: 64 bytes, report ID `0x02`
-- Interface: HID control interface (interface 5 for V3 Pro, interface 3 for V2 HS and V3 X)
+- Interface: HID control interface (interface 5 for V3 Pro, interface 3 for V2 HS, interface 0 for V3 X)
 - Protocol: custom Razer HID (not HID++ or OpenRazer-compatible)
 
 The udev rule in `pkg/99-blackshark.rules` grants the active local user and members

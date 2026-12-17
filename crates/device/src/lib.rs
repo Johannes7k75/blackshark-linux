@@ -13,7 +13,7 @@ const DEVICES: [(u16, u8); 4] = [
     (0x0577, 5), // BlackShark V3 Pro
     (0x0a55, 5), // BlackShark V3 Pro for Xbox
     (0x0565, 3), // BlackShark V2 HS
-    (0x057d, 3), // BlackShark V3 X (interface assumed same as V2 HS, unconfirmed)
+    (0x057d, 0), // BlackShark V3 X (only HID interface; shares it with other collections)
 ];
 
 /// Headsets whose battery response has no reliable charging byte; they need the
@@ -32,7 +32,8 @@ pub fn needs_charging_query(dev: &HidDevice) -> bool {
 
 /// Open the BlackShark HID device.
 ///
-/// Must open the proprietary control interface specifically (Interface 5 for V3 Pro, Interface 3 for V2 HS and V3 X)
+/// Must open the proprietary control interface specifically (Interface 5 for V3 Pro, Interface 3 for V2 HS,
+/// Interface 0 for V3 X)
 /// — the dongle exposes multiple HID interfaces and api.open(VID, PID) picks the first
 /// enumerated, which varies across systems.
 pub fn open() -> Result<HidDevice> {
@@ -55,7 +56,12 @@ pub fn open() -> Result<HidDevice> {
                 pid = pid,
                 "found BlackShark hidraw interface"
             );
-            seen.push(format!("{}=if{}", path, info.interface_number()));
+            // hidapi lists one entry per top-level collection, so one hidraw node
+            // can appear several times; report it once.
+            let entry = format!("{}=if{}", path, info.interface_number());
+            if !seen.contains(&entry) {
+                seen.push(entry);
+            }
             if info.interface_number() == i32::from(*target_interface) {
                 target = Some(info.clone());
             }

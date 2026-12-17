@@ -39,6 +39,13 @@ for n in /dev/hidraw*; do
     ls -l "$n"
     getfacl -p "$n" 2>/dev/null | grep -E '^(user|group):' || true
     [[ -r "$n" && -w "$n" ]] && echo "  access: OK" || echo "  access: DENIED for $(id -un)"
+    # The report descriptor shows the interface's collections and report IDs,
+    # needed to find the control channel on a dongle with an unknown layout.
+    desc="/sys/class/hidraw/${n##*/}/device/report_descriptor"
+    if [[ -r "$desc" ]]; then
+        echo "  report descriptor:"
+        od -An -tx1 -v "$desc" | sed 's/^/   /'
+    fi
 done
 (( found )) || echo "no hidraw node found: dongle not plugged in, or udev rule not applied (replug the dongle)"
 
