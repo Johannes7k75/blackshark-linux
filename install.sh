@@ -26,13 +26,18 @@ die()   { echo -e "${RED}error: $*${NC}" >&2; exit 1; }
 # Detect whether pre-built binaries are present
 # ---------------------------------------------------------------------------
 
+# A source checkout (has Cargo.toml) is always rebuilt, so `git pull && ./install.sh`
+# never installs stale binaries; release archives ship the binaries and no Cargo.toml.
+BIN_SRC="${REPO_DIR}"
 PREBUILT=true
-for bin in blacksharkd blackshark-ctl blackshark-tray blackshark-gui; do
-    if [[ ! -x "${REPO_DIR}/${bin}" ]]; then
-        PREBUILT=false
-        break
-    fi
-done
+if [[ -f "${REPO_DIR}/Cargo.toml" ]]; then
+    PREBUILT=false
+    BIN_SRC="${REPO_DIR}/target/release"
+else
+    for bin in blacksharkd blackshark-ctl blackshark-tray blackshark-gui; do
+        [[ -x "${REPO_DIR}/${bin}" ]] || die "pre-built ${bin} missing next to install.sh"
+    done
+fi
 
 # ---------------------------------------------------------------------------
 # Checks
@@ -67,9 +72,6 @@ else
     info "Building release binaries (this may take a minute)"
     cd "$REPO_DIR"
     cargo build --release -p blacksharkd -p blackshark-ctl -p blackshark-tray -p blackshark-gui
-    for bin in blacksharkd blackshark-ctl blackshark-tray blackshark-gui; do
-        cp "target/release/${bin}" "${REPO_DIR}/${bin}"
-    done
     ok
 fi
 
@@ -81,7 +83,7 @@ info "Installing binaries to ${BIN_DIR}"
 mkdir -p "$BIN_DIR"
 
 for bin in blacksharkd blackshark-ctl blackshark-tray blackshark-gui; do
-    install -m755 "${REPO_DIR}/${bin}" "${BIN_DIR}/${bin}"
+    install -m755 "${BIN_SRC}/${bin}" "${BIN_DIR}/${bin}"
     echo "    ${BIN_DIR}/${bin}"
 done
 ok

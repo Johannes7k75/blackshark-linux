@@ -109,7 +109,7 @@ Crates live in `crates/` (`protocol`, `device`, `blackshark-client`, `blackshark
   - `0x0a55` (Razer BlackShark V3 Pro for Xbox)
   - `0x0565` (Razer BlackShark V2 HS 2.4)
   - `0x057d` (Razer BlackShark V3 X)
-- HID reports: 64 bytes, report ID `0x02`
+- HID reports: 64 bytes, report ID `0x02` (`0x41` on the V3 X)
 - Interface: HID control interface (interface 5 for V3 Pro, interface 3 for V2 HS, interface 0 for V3 X)
 - Protocol: custom Razer HID (not HID++ or OpenRazer-compatible)
 

@@ -42,6 +42,16 @@ impl Report {
         Self(buf)
     }
 
+    /// The same report sent under another report ID, with the CRC recomputed
+    /// (the CRC covers byte 0). Used for headsets whose control collection does
+    /// not use the default ID `0x02`.
+    pub fn with_report_id(&self, report_id: u8) -> Self {
+        let mut buf = self.0;
+        buf[0] = report_id;
+        buf[62] = crc(&buf);
+        Self(buf)
+    }
+
     pub fn from_bytes(buf: [u8; REPORT_LEN]) -> Self {
         Self(buf)
     }
@@ -200,4 +210,19 @@ pub mod cmd {
     /// GET: class=0x2c, id=0x01, args=[0, 0] -> args=[minutes] ("Get Auto power off Status").
     pub const POWER_SAVINGS_GET_CLASS: u8 = 0x2c;
     pub const POWER_SAVINGS_ID: u8 = 0x01;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn with_report_id_replaces_id_and_keeps_crc_valid() {
+        let report = Report::new(0x60, cmd::BATTERY_CLASS, cmd::BATTERY_ID, &[0x00]);
+        let v3x = report.with_report_id(0x41);
+        let bytes = v3x.as_bytes();
+        assert_eq!(bytes[0], 0x41);
+        assert_eq!(bytes[62], crc(bytes));
+        assert_eq!(bytes[1..62], report.as_bytes()[1..62]);
+    }
 }

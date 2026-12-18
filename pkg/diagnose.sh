@@ -21,6 +21,12 @@ for b in blacksharkd blackshark-ctl blackshark-tray blackshark-gui; do
 done
 # Not blacksharkd: releases before 0.1.5 have no --version and would start a second daemon.
 command -v blackshark-ctl >/dev/null && run blackshark-ctl --version
+# Same version number across branches: the checkout's commit tells builds apart.
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+git -C "$repo" log -1 --format='source checkout: %h %s (%cd)' --date=short 2>/dev/null || true
+for b in blacksharkd blackshark-ctl; do
+    p=$(command -v "$b") && echo "$b installed: $(date -r "$p" '+%F %T')"
+done
 
 section "usb (Razer devices)"
 lsusb 2>/dev/null | grep -i 1532 || echo "no Razer USB devices found"

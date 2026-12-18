@@ -10,3 +10,9 @@ kernel/.*.cmd
 kernel/modules.order
 kernel/Module.symvers
 kernel/.module-common.o
+
+# Binaries older versions of install.sh copied into the checkout
+/blacksharkd
+/blackshark-ctl
+/blackshark-tray
+/blackshark-gui

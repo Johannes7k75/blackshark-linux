@@ -23,6 +23,26 @@ const CHARGING_QUERY_PIDS: [u16; 2] = [
     0x057d, // BlackShark V3 X
 ];
 
+/// Report ID of the control channel, by product ID. Default is `0x02`.
+/// The V3 X has no report `0x02`: per its report descriptor the only 63-byte
+/// data output is report `0x41` (vendor page 0xFF82).
+const REPORT_IDS: [(u16, u8); 1] = [
+    (0x057d, 0x41), // BlackShark V3 X
+];
+const DEFAULT_REPORT_ID: u8 = 0x02;
+
+fn report_id(dev: &HidDevice) -> u8 {
+    dev.get_device_info()
+        .ok()
+        .and_then(|info| {
+            REPORT_IDS
+                .iter()
+                .find(|(pid, _)| *pid == info.product_id())
+                .map(|(_, id)| *id)
+        })
+        .unwrap_or(DEFAULT_REPORT_ID)
+}
+
 /// True if `dev` is a headset that needs the dedicated charging query.
 /// The V3 Pro (PC and Xbox) reports charging in the battery response instead.
 pub fn needs_charging_query(dev: &HidDevice) -> bool {
@@ -188,6 +208,14 @@ fn hex(bytes: &[u8]) -> String {
 /// Errors: an `NoResponse` source means the link is silent; any other error is an
 /// I/O failure (device unplugged) or a device-reported failure status.
 pub fn send(dev: &HidDevice, report: &Report) -> Result<Report> {
+    let id = report_id(dev);
+    let owned;
+    let report = if id == report.as_bytes()[0] {
+        report
+    } else {
+        owned = report.with_report_id(id);
+        &owned
+    };
     for _ in 0..BUSY_RETRIES {
         drain(dev);
         debug!(tx = %hex(&report.as_bytes()[..16]), "send");
